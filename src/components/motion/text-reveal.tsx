@@ -24,7 +24,9 @@ export function TextReveal({
 
   return (
     <Tag
-      ref={ref}
+      ref={(node) => {
+        ref.current = node;
+      }}
       className={[className, visible ? "is-visible" : ""].filter(Boolean).join(" ")}
       aria-label={label}
       style={
