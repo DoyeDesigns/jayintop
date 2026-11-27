@@ -32,6 +32,15 @@ export function Navbar() {
   }, [pathname]);
 
   useEffect(() => {
+    const root = document.documentElement;
+    if (away) root.dataset.navHidden = "true";
+    else delete root.dataset.navHidden;
+    return () => {
+      delete root.dataset.navHidden;
+    };
+  }, [away]);
+
+  useEffect(() => {
     lastY.current = window.scrollY;
     let frame = 0;
 

@@ -327,6 +327,32 @@ body {
   transform: translate3d(0, calc(-100% - 4px), 0);
 }
 
+.work-filter-bar {
+  position: sticky;
+  top: 93px;
+  z-index: 30;
+  transition: top 450ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 768px) {
+  .work-filter-bar {
+    top: 84px;
+  }
+}
+
+html[data-nav-hidden="true"] .work-filter-bar {
+  top: 0;
+}
+
+.work-filter-bar.is-stuck,
+html[data-nav-hidden="true"] .work-filter-bar {
+  background-color: #131313;
+  background-image: url("/backgrounds/default.svg");
+  background-size: cover;
+  background-attachment: fixed;
+  background-position: center;
+}
+
 .motion-nav-link {
   position: relative;
 }
@@ -403,6 +429,7 @@ body {
   .motion-fill-btn,
   .motion-fill-arrow,
   .motion-nav-bar,
+  .work-filter-bar,
   .motion-nav-link::after,
   .motion-work-thumb,
   .motion-work-overlay,

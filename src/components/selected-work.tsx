@@ -60,7 +60,11 @@ export function SelectedWork({
     const list = listRef.current;
     const bar = barRef.current;
     if (!list || !bar) return;
-    const nav = window.matchMedia("(min-width: 768px)").matches ? 84 : 93;
+    const nav = document.documentElement.dataset.navHidden
+      ? 0
+      : window.matchMedia("(min-width: 768px)").matches
+        ? 84
+        : 93;
     const top = list.getBoundingClientRect().top + window.scrollY - nav - bar.offsetHeight;
     if (window.scrollY > top) {
       window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
@@ -106,11 +110,7 @@ export function SelectedWork({
       <div ref={sentinelRef} aria-hidden className="h-px" />
       <div
         ref={barRef}
-        className={`sticky top-[93px] z-30 md:top-[84px] ${
-          stuck
-            ? "bg-[#131313] bg-[url('/backgrounds/default.svg')] bg-cover bg-fixed bg-center"
-            : ""
-        }`}
+        className={`work-filter-bar ${stuck ? "is-stuck" : ""}`}
       >
         <div className="py-4">
           {useMenu ? <div className="relative md:hidden">
