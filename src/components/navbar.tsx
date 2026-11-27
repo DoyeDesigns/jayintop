@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useMenu } from "@/components/menu";
+import { FillLink } from "@/components/motion/fill-link";
 
 const desktopLinks = [
   { label: "Home", href: "/" },
@@ -19,13 +21,20 @@ function linkActive(pathname: string, href: string) {
 export function Navbar() {
   const { openMenu, covered } = useMenu();
   const pathname = usePathname();
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 20);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
     <>
       <header
         className={`fixed inset-x-0 top-0 z-40 border-b border-[#C0C0C0] bg-[#131313] bg-[url('/backgrounds/default.svg')] bg-cover bg-fixed bg-center md:border-b-0 ${
-          covered ? "invisible" : ""
-        }`}
+          scrolled ? "shadow-[0_8px_24px_rgba(0,0,0,0.45)]" : ""
+        } ${covered ? "invisible" : ""}`}
       >
         <div className="relative flex h-[93px] w-full items-center justify-between px-8 md:h-[84px] md:px-10">
           <Link href="/" className="relative z-10 flex items-center gap-3">
@@ -59,11 +68,8 @@ export function Navbar() {
                   <li key={item.href}>
                     <Link
                       href={item.href}
-                      className={`inline-flex items-center border-b-2 pb-2 font-bespoke text-[14px] leading-[1.5] font-normal tracking-normal text-brand-white uppercase transition-colors duration-200 ${
-                        active
-                          ? "border-brand"
-                          : "border-transparent hover:border-brand/60"
-                      }`}
+                      data-active={active ? "true" : undefined}
+                      className="motion-nav-link inline-flex items-center pb-2 font-bespoke text-[14px] leading-[1.5] font-normal tracking-normal text-brand-white uppercase"
                     >
                       {item.label}
                     </Link>
@@ -74,12 +80,12 @@ export function Navbar() {
           </nav>
 
           <div className="relative z-10 hidden shrink-0 items-center md:flex">
-            <Link
+            <FillLink
               href="/contact"
-              className="inline-flex h-[52px] cursor-pointer items-center justify-center rounded-tl-[12px] rounded-bl-[12px] rounded-tr-[1000px] rounded-br-[1000px] bg-brand px-6 font-tanker text-[20px] leading-[1.2] font-normal tracking-normal whitespace-nowrap text-brand-white uppercase transition-colors duration-200 hover:bg-brand/70"
+              className="inline-flex h-[52px] cursor-pointer items-center justify-center rounded-tl-[12px] rounded-bl-[12px] rounded-tr-[1000px] rounded-br-[1000px] bg-brand px-6 font-tanker text-[20px] leading-[1.2] font-normal tracking-normal whitespace-nowrap text-brand-white uppercase"
             >
               Work with me
-            </Link>
+            </FillLink>
           </div>
 
           <button

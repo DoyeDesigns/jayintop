@@ -32,7 +32,6 @@ type MenuContextValue = {
 };
 
 const menuMs = 500;
-const barMs = 380;
 const menuEase = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 const MenuContext = createContext<MenuContextValue | null>(null);
@@ -56,12 +55,11 @@ export function MenuProvider({
   const [open, setOpen] = useState(false);
   const [covered, setCovered] = useState(false);
   const closeTimer = useRef<number | null>(null);
-  const barTimer = useRef<number | null>(null);
   const socials = linkedSocials(links);
 
   const clearCloseTimers = () => {
     if (closeTimer.current) window.clearTimeout(closeTimer.current);
-    if (barTimer.current) window.clearTimeout(barTimer.current);
+    closeTimer.current = null;
   };
 
   const openMenu = () => {
@@ -76,15 +74,11 @@ export function MenuProvider({
   const closeMenu = () => {
     setOpen(false);
     clearCloseTimers();
-    barTimer.current = window.setTimeout(() => setCovered(false), barMs);
-    closeTimer.current = window.setTimeout(() => setShown(false), menuMs + 40);
-  };
-
-  const finishClose = () => {
-    if (open) return;
-    clearCloseTimers();
-    setCovered(false);
-    setShown(false);
+    // Hand off to the real navbar and unmount the menu in one render.
+    closeTimer.current = window.setTimeout(() => {
+      setCovered(false);
+      setShown(false);
+    }, menuMs);
   };
 
   return (
@@ -99,7 +93,7 @@ export function MenuProvider({
       }}
     >
       <div className={shown ? "h-dvh overflow-hidden" : "contents"}>{children}</div>
-      {shown ? <Menu open={open} onClosed={finishClose} /> : null}
+      {shown ? <Menu open={open} /> : null}
     </MenuContext.Provider>
   );
 }
@@ -126,9 +120,14 @@ function MenuBars({ crossed, className }: { crossed: boolean; className: string 
   );
 }
 
-function Menu({ open, onClosed }: { open: boolean; onClosed: () => void }) {
+function Menu({ open }: { open: boolean }) {
   const { closeMenu, covered, socials } = useMenu();
   const [crossed, setCrossed] = useState(false);
+
+  // True only after the menu has opened and then started closing.
+  const wasOpen = useRef(false);
+  if (open) wasOpen.current = true;
+  const closing = wasOpen.current && !open;
 
   useEffect(() => {
     setCrossed(open);
@@ -147,9 +146,15 @@ function Menu({ open, onClosed }: { open: boolean; onClosed: () => void }) {
       }}
       className="fixed inset-0 z-50 text-brand-white outline-none"
     >
-      <div className={`pointer-events-none absolute inset-x-0 top-0 z-20 flex h-[93px] items-center justify-end px-8 md:h-[84px] md:px-10 ${
-        covered ? "bg-brand" : "invisible"
-      }`}>
+      <div
+        style={{
+          transitionDuration: `${menuMs}ms`,
+          transitionTimingFunction: menuEase,
+        }}
+        className={`pointer-events-none absolute inset-x-0 top-0 z-20 flex h-[93px] items-center justify-end px-8 transition-colors motion-reduce:transition-none md:h-[84px] md:px-10 ${
+          covered ? (closing ? "bg-[#131313]" : "bg-brand") : "invisible"
+        }`}
+      >
         <div className="pointer-events-auto hidden items-center gap-5 md:flex">
           <span className="invisible h-[52px] w-[154px]" aria-hidden />
           <button
@@ -170,69 +175,70 @@ function Menu({ open, onClosed }: { open: boolean; onClosed: () => void }) {
           <MenuBars crossed={crossed} className="w-[43px]" />
         </button>
       </div>
-      <div className="absolute inset-x-0 top-[93px] bottom-0 overflow-hidden md:top-[84px]">
-      <div
-        onTransitionEnd={(event) => {
-          if (event.target !== event.currentTarget) return;
-          if (event.propertyName !== "transform") return;
-          if (!open) onClosed();
-        }}
-        style={{ transitionTimingFunction: menuEase }}
-        className={`h-full will-change-transform transition-transform duration-500 motion-reduce:transition-none ${
-          open ? "translate-y-0" : "-translate-y-full"
-        }`}
-      >
-      <div className="flex h-full flex-col overflow-auto bg-brand">
-      <nav className="flex-1 px-12 md:flex md:items-center">
-        <ul className="flex flex-col gap-4 md:gap-0">
-          {pages.map((page) => (
-            <li key={page.href}>
-              <Link
-                href={page.href}
-                onClick={closeMenu}
-                className="font-tanker text-[48px] leading-[1.2] font-normal tracking-normal uppercase transition-colors duration-200 hover:text-[#131313] md:text-[80px]"
-              >
-                {page.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
 
-      <div className="flex mt-4 md:mt-0 flex-col items-center gap-6 px-8 pb-10 md:flex-row md:justify-between md:border-b md:border-brand-white/50 md:px-12 md:py-6">
-        <Link href="/" onClick={closeMenu} className="flex items-center hidden md:flex gap-3">
-          <img
-            src="/logo-white.svg"
-            alt=""
-            width={22}
-            height={32}
-            className="h-8 w-[22px]"
-          />
-          <span className="font-inter text-[30px] leading-[31.47px] font-medium tracking-[-0.04em] uppercase">
-            Jayintop
-          </span>
-        </Link>
-        <ul className="flex flex-wrap justify-center items-center gap-5">
-          {socials.map((social) => (
-            <li key={social.name}>
-              <a
-                href={social.href}
-                aria-label={social.name}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group inline-flex"
-              >
-                <span
-                  className="h-6 w-6 bg-brand-white mask-(--icon) mask-center mask-no-repeat mask-contain transition-colors duration-200 group-hover:bg-[#131313]"
-                  style={{ "--icon": `url("${social.src}")` } as CSSProperties}
+      <div className="absolute inset-x-0 top-[93px] bottom-0 overflow-hidden md:top-[84px]">
+        <div
+          style={{
+            transitionProperty: "transform, translate, visibility",
+            transitionDuration: `${menuMs}ms`,
+            transitionTimingFunction: menuEase,
+            visibility: open ? "visible" : "hidden",
+          }}
+          className={`h-full will-change-transform motion-reduce:transition-none ${
+            open ? "translate-y-0" : "-translate-y-[101%]"
+          }`}
+        >
+          <div className="flex h-full flex-col overflow-auto bg-brand">
+            <nav className="flex-1 px-12 md:flex md:items-center">
+              <ul className="flex flex-col gap-4 md:gap-0">
+                {pages.map((page) => (
+                  <li key={page.href}>
+                    <Link
+                      href={page.href}
+                      onClick={closeMenu}
+                      className="font-tanker text-[48px] leading-[1.2] font-normal tracking-normal uppercase transition-colors duration-200 hover:text-[#131313] md:text-[80px]"
+                    >
+                      {page.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+
+            <div className="mt-4 flex flex-col items-center gap-6 px-8 pb-10 md:mt-0 md:flex-row md:justify-between md:border-b md:border-brand-white/50 md:px-12 md:py-6">
+              <Link href="/" onClick={closeMenu} className="hidden items-center gap-3 md:flex">
+                <img
+                  src="/logo-white.svg"
+                  alt=""
+                  width={22}
+                  height={32}
+                  className="h-8 w-[22px]"
                 />
-              </a>
-            </li>
-          ))}
-        </ul>
-      </div>
-      </div>
-      </div>
+                <span className="font-inter text-[30px] leading-[31.47px] font-medium tracking-[-0.04em] uppercase">
+                  Jayintop
+                </span>
+              </Link>
+              <ul className="flex flex-wrap items-center justify-center gap-5">
+                {socials.map((social) => (
+                  <li key={social.name}>
+                    <a
+                      href={social.href}
+                      aria-label={social.name}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group inline-flex"
+                    >
+                      <span
+                        className="h-6 w-6 bg-brand-white mask-(--icon) mask-center mask-no-repeat mask-contain transition-colors duration-200 group-hover:bg-[#131313]"
+                        style={{ "--icon": `url("${social.src}")` } as CSSProperties}
+                      />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

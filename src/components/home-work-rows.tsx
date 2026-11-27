@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { MarqueeRow } from "@/components/marquee-row";
+import { Marquee } from "@/components/motion/marquee";
 import { workPath } from "@/lib/public-work";
 import type { WorkItem } from "@/lib/work";
 
@@ -10,14 +10,16 @@ const rulerPhrase = "Selected works // ".repeat(8);
 
 export function SelectedWorksRuler() {
   return (
-    <MarqueeRow
+    <Marquee
       direction="ltr"
+      speed={32}
+      pauseOnHover={false}
       className="pointer-events-none bg-[#F5F1E8] py-2 md:py-3"
     >
       <span className="font-tanker text-[22px] leading-none font-normal tracking-normal whitespace-nowrap text-[#111111] uppercase md:text-[36px]">
         {rulerPhrase}
       </span>
-    </MarqueeRow>
+    </Marquee>
   );
 }
 
@@ -35,7 +37,7 @@ export function SelectedWorksStrip({
     : "relative block h-[180px] w-[280px] shrink-0 overflow-hidden md:h-[260px] md:w-[400px]";
 
   return (
-    <MarqueeRow direction={direction}>
+    <Marquee direction={direction} speed={40}>
       <ul className="flex items-center gap-3 pr-3">
         {items.map((item) => (
           <li key={item.id} className="shrink-0">
@@ -65,6 +67,6 @@ export function SelectedWorksStrip({
           </li>
         ))}
       </ul>
-    </MarqueeRow>
+    </Marquee>
   );
 }

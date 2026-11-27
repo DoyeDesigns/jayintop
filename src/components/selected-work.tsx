@@ -3,13 +3,23 @@
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ContentImage } from "@/components/content-image";
 import { matchesWorkFilter, selectedWorkPath, workPath } from "@/lib/public-work";
 import type { WorkItem } from "@/lib/work";
 
 const tabClass =
-  "inline-flex h-[42px] shrink-0 items-center gap-[6.66px] rounded-tl-[8px] rounded-tr-[666px] rounded-br-[666px] rounded-bl-[8px] border-b-2 pt-[8px] pb-[8px] font-tanker text-[20px] leading-[1.2] font-normal tracking-normal whitespace-nowrap uppercase";
+  "relative z-10 inline-flex h-[42px] shrink-0 cursor-pointer items-center gap-[6.66px] rounded-tl-[8px] rounded-tr-[666px] rounded-br-[666px] rounded-bl-[8px] border-b-2 pt-[8px] pb-[8px] font-tanker text-[20px] leading-[1.2] font-normal tracking-normal whitespace-nowrap uppercase";
+
+function placePill(row: HTMLElement | null, pill: HTMLElement | null, button?: HTMLElement | null) {
+  if (!row || !pill) return;
+  const target =
+    button ?? (row.querySelector('[aria-pressed="true"]') as HTMLElement | null);
+  if (!target) return;
+  pill.style.width = `${target.offsetWidth}px`;
+  pill.style.height = `${target.offsetHeight}px`;
+  pill.style.transform = `translate3d(${target.offsetLeft}px, ${target.offsetTop}px, 0)`;
+}
 
 export function SelectedWork({
   items,
@@ -30,7 +40,9 @@ export function SelectedWork({
   const [menuOpen, setMenuOpen] = useState(false);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLElement>(null);
+  const pillRef = useRef<HTMLSpanElement>(null);
   const firstFilter = useRef(true);
   const active = options.find((item) => item.label === filter) ?? options[0];
   const activeFilter = active.label;
@@ -54,6 +66,16 @@ export function SelectedWork({
       window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
     }
   }, [filter]);
+
+  useLayoutEffect(() => {
+    const row = tabsRef.current;
+    if (!row) return;
+    const place = () => placePill(row, pillRef.current);
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [filter, options.length]);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -97,7 +119,7 @@ export function SelectedWork({
               aria-haspopup="listbox"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((open) => !open)}
-              className="flex h-10 w-full items-center justify-between rounded-[4px] border border-[#D5D7DA] bg-brand px-3 py-2 font-tanker text-[20px] leading-[1.2] font-normal tracking-normal text-brand-white uppercase"
+              className="flex h-10 w-full cursor-pointer items-center justify-between rounded-[4px] border border-[#D5D7DA] bg-brand px-3 py-2 font-tanker text-[20px] leading-[1.2] font-normal tracking-normal text-brand-white uppercase"
             >
               {activeFilter}
               <ChevronDown size={20} strokeWidth={1.75} />
@@ -127,7 +149,7 @@ export function SelectedWork({
                             selectFilter(item);
                             setMenuOpen(false);
                           }}
-                          className={`flex w-full pr-3 py-2 text-left font-tanker text-[20px] leading-[1.2] font-normal tracking-normal uppercase ${
+                          className={`flex w-full cursor-pointer pr-3 py-2 text-left font-tanker text-[20px] leading-[1.2] font-normal tracking-normal uppercase ${
                             selected ? "text-brand" : "text-brand-white"
                           }`}
                         >
@@ -142,9 +164,11 @@ export function SelectedWork({
           </div> : null}
 
           <nav
+            ref={tabsRef}
             aria-label="Filter projects"
-            className={`${useMenu ? "hidden" : "flex"} flex-wrap justify-center gap-6 overflow-x-auto md:flex md:flex-nowrap md:justify-start`}
+            className={`${useMenu ? "hidden" : "flex"} relative flex-wrap justify-center gap-6 overflow-x-auto md:flex md:flex-nowrap md:justify-start`}
           >
+            <span ref={pillRef} aria-hidden className="work-tab-pill" />
             {options.map((item) => {
               const selected = filter === item.label;
               return (
@@ -152,10 +176,11 @@ export function SelectedWork({
                   key={item.label}
                   type="button"
                   aria-pressed={selected}
-                  onClick={() => selectFilter(item)}
-                  className={`${tabClass} border-transparent px-[12px] text-brand-white ${
-                    selected ? "bg-brand" : ""
-                  }`}
+                  onClick={(event) => {
+                    placePill(tabsRef.current, pillRef.current, event.currentTarget);
+                    selectFilter(item);
+                  }}
+                  className={`${tabClass} border-transparent px-[12px] text-brand-white`}
                 >
                   {item.label}
                 </button>
@@ -165,13 +190,14 @@ export function SelectedWork({
         </div>
       </div>
 
-      <ul
-        ref={listRef}
-        className={
+      <div ref={listRef}>
+      <div
+        key={active.label}
+        className={`work-fade ${
           logoGrid
-            ? "mt-8 grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-6"
+            ? "mt-8 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-6"
             : "mt-8 flex flex-col gap-12"
-        }
+        }`}
       >
         {visible.map((item) => {
           const media = (
@@ -197,7 +223,7 @@ export function SelectedWork({
                       width={1280}
                       height={640}
                       sizes="370px"
-                      className="block h-auto w-full md:hidden"
+                      className="motion-work-thumb block h-auto w-full md:hidden"
                     />
                     <ContentImage
                       src={item.image}
@@ -205,8 +231,14 @@ export function SelectedWork({
                       width={1280}
                       height={640}
                       sizes="1200px"
-                      className="hidden h-auto w-full md:block"
+                      className="motion-work-thumb hidden h-auto w-full md:block"
                     />
+                    <span
+                      aria-hidden
+                      className="motion-work-overlay pointer-events-none absolute inset-0 hidden items-center justify-center bg-black/40 font-tanker text-[20px] uppercase tracking-normal text-brand-white md:flex"
+                    >
+                      View case study
+                    </span>
                   </>
                 )}
               </div>
@@ -221,23 +253,22 @@ export function SelectedWork({
           );
 
           return (
-            <li key={item.id}>
-              <article>
-                {logoGrid ? (
-                  media
-                ) : (
-                  <Link
-                    href={active.all ? workPath(item) : workPath(item, active.label)}
-                    className="block"
-                  >
-                    {media}
-                  </Link>
-                )}
-              </article>
-            </li>
+            <article key={item.id}>
+              {logoGrid ? (
+                media
+              ) : (
+                <Link
+                  href={active.all ? workPath(item) : workPath(item, active.label)}
+                  className="group block"
+                >
+                  {media}
+                </Link>
+              )}
+            </article>
           );
         })}
-      </ul>
+      </div>
+      </div>
     </div>
   );
 }

@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { ContentImage } from "@/components/content-image";
+import { Marquee } from "@/components/motion/marquee";
 import { useMarqueeRepeat } from "@/components/marquee-row";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { workPath } from "@/lib/public-work";
 import type { WorkItem } from "@/lib/work";
 
 const SPEED = 48;
-const rulerPhrase = "Selected work // ";
+const rulerPhrase = "Selected work // ".repeat(8);
 
 function wrap(value: number, width: number) {
   if (width <= 0) return 0;
@@ -73,41 +74,8 @@ function Sequence({
 }
 
 function Ruler() {
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const loopRef = useRef<HTMLDivElement>(null);
-  const unitRef = useRef<HTMLSpanElement>(null);
-  const repeat = useMarqueeRepeat(viewportRef, unitRef);
-  const copies = Array.from({ length: repeat }, (_, index) => index);
-
-  useEffect(() => {
-    const track = trackRef.current;
-    const loop = loopRef.current;
-    if (!track || !loop) return;
-
-    const reduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    let frame = 0;
-    let last = performance.now();
-    let offset = 0;
-
-    const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      if (!reduced) {
-        offset = wrap(offset + SPEED * dt, loop.offsetWidth);
-        track.style.transform = `translate3d(${offset}px,0,0)`;
-      }
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
   return (
     <div
-      ref={viewportRef}
       aria-hidden
       className="pointer-events-none relative z-20 h-[36px] w-[255%] shrink-0 overflow-hidden bg-[rgba(54,54,54,0.3)] md:h-[93px] md:w-[170%]"
       style={{
@@ -116,32 +84,11 @@ function Ruler() {
           "linear-gradient(to right, transparent, #000 12.5%, #000 87.5%, transparent)",
       }}
     >
-      <div
-        ref={trackRef}
-        className="flex h-full w-max shrink-0 items-center will-change-transform"
-      >
-        <div ref={loopRef} className="flex shrink-0">
-          {copies.map((index) => (
-            <span
-              key={index}
-              ref={index === 0 ? unitRef : undefined}
-              className="font-tanker text-[20px] leading-none font-normal tracking-normal whitespace-nowrap text-[#DEDAD2] uppercase md:text-[81px]"
-            >
-              {rulerPhrase}
-            </span>
-          ))}
-        </div>
-        <div className="flex shrink-0">
-          {copies.map((index) => (
-            <span
-              key={index}
-              className="font-tanker text-[20px] leading-none font-normal tracking-normal whitespace-nowrap text-[#DEDAD2] uppercase md:text-[81px]"
-            >
-              {rulerPhrase}
-            </span>
-          ))}
-        </div>
-      </div>
+      <Marquee direction="ltr" speed={28} pauseOnHover={false} className="h-full">
+        <span className="font-tanker text-[20px] leading-none font-normal tracking-normal whitespace-nowrap text-[#DEDAD2] uppercase md:text-[81px]">
+          {rulerPhrase}
+        </span>
+      </Marquee>
     </div>
   );
 }

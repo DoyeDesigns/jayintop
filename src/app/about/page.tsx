@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { ContentImage } from "@/components/content-image";
+import { Reveal } from "@/components/motion/reveal";
+import { Stagger, StaggerItem } from "@/components/motion/stagger";
+import { ClipReveal, TextReveal } from "@/components/motion/text-reveal";
 import { Testimonials } from "@/components/testimonials";
 import { plainRich, RichParagraphs, RichText } from "@/lib/rich-text";
 import { readSiteContent } from "@/lib/site-store";
@@ -39,18 +42,23 @@ export default async function AboutPage() {
     <main className="pt-16 md:pt-24">
       <div>
       {about.headline.trim() ? (
-      <h1 className="text-center font-tanker text-[40px] leading-[1.2] font-normal tracking-normal text-brand-white uppercase md:text-[80px]">
-        <RichText text={about.headline} highlight={about.highlight} />
-      </h1>
+      <TextReveal
+        as="h1"
+        text={about.headline}
+        highlight={about.highlight}
+        className="text-center font-tanker text-[40px] leading-[1.2] font-normal tracking-normal text-brand-white uppercase md:text-[80px]"
+      />
       ) : null}
       {about.sub.trim() ? (
-      <p className="mx-auto mt-4 max-w-[760px] text-center font-bespoke text-[20px] leading-[1.5] font-normal tracking-normal text-brand-white">
-        <RichText text={about.sub} />
-      </p>
+      <Reveal>
+        <p className="mx-auto mt-4 max-w-[760px] text-center font-bespoke text-[20px] leading-[1.5] font-normal tracking-normal text-brand-white">
+          <RichText text={about.sub} />
+        </p>
+      </Reveal>
       ) : null}
 
       <div className={`mt-14 md:mt-20 ${splitRow}`}>
-        <div className={`relative aspect-square overflow-hidden rounded-full ${mediaCol}`}>
+        <ClipReveal className={`relative aspect-square overflow-hidden rounded-full ${mediaCol}`}>
           <ContentImage
             src={portrait?.src ?? ""}
             alt=""
@@ -59,11 +67,12 @@ export default async function AboutPage() {
             sizes="(min-width: 768px) 42vw, 100vw"
             className="object-cover"
           />
-        </div>
+        </ClipReveal>
 
-        <div className="flex w-full min-w-0 flex-col gap-10 text-left">
+        <Stagger className="flex w-full min-w-0 flex-col gap-10 text-left">
           {lead.map((section, index) => (
-            <section key={`${section.title}-${index}`}>
+            <StaggerItem key={`${section.title}-${index}`}>
+            <section>
               {section.title.trim() ? (
                 <h2 className={`${sectionTitle} text-brand-white`}>{section.title}</h2>
               ) : null}
@@ -74,32 +83,40 @@ export default async function AboutPage() {
                 />
               ) : null}
             </section>
+            </StaggerItem>
           ))}
-        </div>
+        </Stagger>
       </div>
       </div>
 
       <section className="relative left-1/2 mt-16 -ml-[50vw] w-screen bg-[#F5F1E8] py-16 text-[#1A1A1A] md:mt-24 md:py-24">
         <div className={`mx-auto w-full max-w-[1380px] px-4 md:px-[30px] ${splitRow}`}>
-          <ContentImage
-            src={sideImage?.src ?? ""}
-            alt=""
-            width={651}
-            height={858}
-            className={`h-auto ${mediaCol}`}
-          />
+          <Reveal>
+            <ClipReveal>
+              <ContentImage
+                src={sideImage?.src ?? ""}
+                alt=""
+                width={651}
+                height={858}
+                className={`h-auto ${mediaCol}`}
+              />
+            </ClipReveal>
+          </Reveal>
 
-          <div className="flex w-full min-w-0 flex-col gap-10 text-left">
+          <Stagger className="flex w-full min-w-0 flex-col gap-10 text-left">
             {rest.map((section, index) => (
-              <section key={`${section.title}-${index}`}>
+              <StaggerItem key={`${section.title}-${index}`}>
+              <section>
                 {section.title.trim() ? <h2 className={sectionTitle}>{section.title}</h2> : null}
                 {section.body.trim() ? (
                   <RichParagraphs text={section.body} className={`${body} mt-4 flex flex-col gap-4`} />
                 ) : null}
               </section>
+              </StaggerItem>
             ))}
 
             {about.bits.filter((note) => note.trim()).length ? (
+            <StaggerItem>
             <section>
               <h2 className={sectionTitle}>Things worth knowing</h2>
               <ol className="mt-6 flex flex-col gap-6">
@@ -113,8 +130,9 @@ export default async function AboutPage() {
                 ))}
               </ol>
             </section>
+            </StaggerItem>
             ) : null}
-          </div>
+          </Stagger>
         </div>
       </section>
       <Testimonials items={quotes} closeLine={about.closeLine} closeCta={about.closeCta} />

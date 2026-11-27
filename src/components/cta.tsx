@@ -18,7 +18,7 @@ export function Cta({
         </p>
         <a
           href="/contact"
-          className="mt-10 inline-flex h-[52px] items-center justify-center rounded-tr-[1000px] rounded-br-[1000px] bg-brand-white px-8 font-tanker text-[20px] leading-[1.2] font-normal tracking-normal whitespace-nowrap text-brand uppercase transition-colors duration-200 hover:bg-[#131313] hover:text-brand-white"
+          className="motion-fill-btn mt-10 inline-flex h-[52px] items-center justify-center rounded-tr-[1000px] rounded-br-[1000px] bg-brand-white px-8 font-tanker text-[20px] leading-[1.2] font-normal tracking-normal whitespace-nowrap text-brand uppercase hover:text-brand-white"
         >
           {cta}
         </a>
