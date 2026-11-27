@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMenu } from "@/components/menu";
 import { FillLink } from "@/components/motion/fill-link";
 
@@ -19,22 +19,55 @@ function linkActive(pathname: string, href: string) {
 }
 
 export function Navbar() {
-  const { openMenu, covered } = useMenu();
+  const { openMenu, covered, shown } = useMenu();
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const lastY = useRef(0);
+  const away = hidden && !shown;
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 20);
+    setHidden(false);
+    lastY.current = window.scrollY;
+  }, [pathname]);
+
+  useEffect(() => {
+    lastY.current = window.scrollY;
+    let frame = 0;
+
+    const update = () => {
+      frame = 0;
+      const y = window.scrollY;
+      const delta = y - lastY.current;
+      lastY.current = y;
+      setScrolled(y > 20);
+      if (y <= 8) {
+        setHidden(false);
+        return;
+      }
+      if (delta > 6) setHidden(true);
+      else if (delta < -6) setHidden(false);
+    };
+
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(update);
+    };
+
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
   }, []);
 
   return (
     <>
       <header
-        className={`fixed inset-x-0 top-0 z-40 border-b border-[#C0C0C0] bg-[#131313] bg-[url('/backgrounds/default.svg')] bg-cover bg-fixed bg-center md:border-b-0 ${
+        data-hidden={away ? "true" : undefined}
+        className={`motion-nav-bar fixed inset-x-0 top-0 z-40 border-b border-[#C0C0C0] bg-[#131313] bg-[url('/backgrounds/default.svg')] bg-cover bg-fixed bg-center md:border-b-0 ${
           scrolled ? "shadow-[0_8px_24px_rgba(0,0,0,0.45)]" : ""
-        } ${covered ? "invisible" : ""}`}
+        } ${covered ? "invisible" : ""} ${away ? "pointer-events-none" : ""}`}
       >
         <div className="relative flex h-[93px] w-full items-center justify-between px-8 md:h-[84px] md:px-10">
           <Link href="/" className="relative z-10 flex items-center gap-3">
