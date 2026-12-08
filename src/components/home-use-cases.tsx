@@ -235,6 +235,92 @@ function randomPoses(count: number, tick: number): CardPose[] {
   return poses.slice(0, count);
 }
 
+const CORNER_GAP = 40;
+
+function cornerBox(el: HTMLElement) {
+  const parent = el.offsetParent as HTMLElement | null;
+  if (!parent?.clientWidth || !parent.clientHeight) return null;
+  const w = el.offsetWidth;
+  const h = el.offsetHeight;
+  if (!w || !h) return null;
+  const parentRect = parent.getBoundingClientRect();
+  const cx = parentRect.left + (parseFloat(el.style.left) / 100) * parent.clientWidth;
+  const cy = parentRect.top + (parseFloat(el.style.top) / 100) * parent.clientHeight;
+  return { left: cx - w / 2, right: cx + w / 2, top: cy - h / 2, bottom: cy + h / 2, cx, cy, w, h };
+}
+
+function moveCorner(el: HTMLElement, cx: number, cy: number) {
+  const parent = el.offsetParent as HTMLElement | null;
+  if (!parent?.clientWidth || !parent.clientHeight) return;
+  const parentRect = parent.getBoundingClientRect();
+  el.style.left = `${((cx - parentRect.left) / parent.clientWidth) * 100}%`;
+  el.style.top = `${((cy - parentRect.top) / parent.clientHeight) * 100}%`;
+}
+
+/** Keep each random corner card in its own side lane, clear of the center card and the tabs. */
+function fitCornerCards(stage: HTMLElement, main: HTMLElement, tabs: HTMLElement) {
+  const corners = [...stage.querySelectorAll<HTMLElement>(".use-case-corner")];
+  if (!corners.length) return;
+  const stageBox = stage.getBoundingClientRect();
+  const mainBox = main.getBoundingClientRect();
+  const tabBox = tabs.getBoundingClientRect();
+  const inset = 16;
+
+  const place = (el: HTMLElement, index: number) => {
+    const side = index % 2 === 0 ? "left" : "right";
+    const gutter =
+      side === "left"
+        ? mainBox.left - CORNER_GAP - (stageBox.left + inset)
+        : stageBox.right - inset - (mainBox.right + CORNER_GAP);
+    if (gutter <= 0) return;
+    if (el.offsetWidth > gutter) el.style.width = `${Math.floor(gutter)}px`;
+
+    const box = cornerBox(el);
+    if (!box) return;
+    let cx = box.cx;
+    let cy = box.cy;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+
+    if (side === "left") {
+      cx = Math.min(cx, mainBox.left - CORNER_GAP - w / 2);
+      cx = Math.max(cx, stageBox.left + inset + w / 2);
+    } else {
+      cx = Math.max(cx, mainBox.right + CORNER_GAP + w / 2);
+      cx = Math.min(cx, stageBox.right - inset - w / 2);
+    }
+
+    const minCy = stageBox.top + inset + h / 2;
+    const maxCy = tabBox.top - CORNER_GAP - h / 2;
+    cy = maxCy >= minCy ? Math.min(Math.max(cy, minCy), maxCy) : (minCy + maxCy) / 2;
+    moveCorner(el, cx, cy);
+  };
+
+  corners.forEach(place);
+
+  for (const side of [0, 1]) {
+    const topEl = corners[side];
+    const bottomEl = corners[side + 2];
+    if (!topEl || !bottomEl) continue;
+    const top = cornerBox(topEl);
+    const bottom = cornerBox(bottomEl);
+    if (!top || !bottom || bottom.top - top.bottom >= CORNER_GAP) continue;
+    const push = (CORNER_GAP - (bottom.top - top.bottom)) / 2;
+    moveCorner(topEl, top.cx, top.cy - push);
+    moveCorner(bottomEl, bottom.cx, bottom.cy + push);
+    place(topEl, side);
+    place(bottomEl, side + 2);
+    const againTop = cornerBox(topEl);
+    const againBottom = cornerBox(bottomEl);
+    if (!againTop || !againBottom || againBottom.top - againTop.bottom >= CORNER_GAP) continue;
+    for (const el of [topEl, bottomEl]) {
+      el.style.width = `${Math.max(72, Math.floor(el.offsetWidth * 0.82))}px`;
+    }
+    place(topEl, side);
+    place(bottomEl, side + 2);
+  }
+}
+
 function Media({
   imageSrc,
   videoSrc,
@@ -384,10 +470,12 @@ function CategoryTabs({
   categories,
   active,
   onChange,
+  barRef,
 }: {
   categories: HomeCategory[];
   active: number;
   onChange: (index: number) => void;
+  barRef?: (el: HTMLDivElement | null) => void;
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
   const [pill, setPill] = useState({ x: 8, w: 84 });
@@ -401,7 +489,10 @@ function CategoryTabs({
   }, [active, categories.length]);
 
   return (
-    <div className="relative z-30 mx-auto h-[52px] w-full max-w-full touch-pan-y overflow-x-auto overflow-y-hidden rounded-[4px] bg-[#1A1A1A] px-3 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-auto">
+    <div
+      ref={barRef}
+      className="relative z-30 mx-auto h-[52px] w-full max-w-full touch-pan-y overflow-x-auto overflow-y-hidden rounded-[4px] bg-[#1A1A1A] px-3 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-auto"
+    >
       <div ref={rowRef} className="relative inline-flex h-full min-w-full items-center md:min-w-0">
         <span
           aria-hidden
@@ -439,6 +530,9 @@ export function HomeUseCases({
   const targetRef = useRef(0);
   const rafRef = useRef(0);
   const cardEls = useRef<(HTMLButtonElement | null)[]>([]);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const sizerRef = useRef<HTMLButtonElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
 
   const cards = (list[active]?.corners ?? []).slice(0, 4);
 
@@ -455,6 +549,28 @@ export function HomeUseCases({
   useLayoutEffect(() => {
     paint(posRef.current);
   }, [paint, n]);
+
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const main = sizerRef.current;
+    const tabs = tabsRef.current;
+    if (!stage || !main || !tabs) return;
+    fitCornerCards(stage, main, tabs);
+  });
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const fit = () => {
+      const main = sizerRef.current;
+      const tabs = tabsRef.current;
+      if (!main || !tabs) return;
+      fitCornerCards(stage, main, tabs);
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [poses, active]);
 
   useEffect(() => {
     if (!cards.length) return;
@@ -547,9 +663,19 @@ export function HomeUseCases({
       </h2>
 
       <div className="relative z-20 mt-30 md:mt-20 flex w-full max-w-[1380px] flex-col items-center">
-        <div className="relative flex w-full flex-col items-center justify-center py-16 md:min-h-[640px] md:pb-24 md:pt-40 [clip-path:inset(-50vmax_-100vw_0_-100vw)]">
+        <div
+          ref={stageRef}
+          className="relative flex w-full flex-col items-center justify-center py-16 md:min-h-[640px] md:pb-24 md:pt-40 [clip-path:inset(-50vmax_-100vw_0_-100vw)]"
+        >
           <div className="relative z-20 block [perspective:30rem]">
-            <CategoryCard item={list[active] ?? list[0]} onSelect={() => {}} sizer />
+            <CategoryCard
+              item={list[active] ?? list[0]}
+              onSelect={() => {}}
+              sizer
+              cardRef={(el) => {
+                sizerRef.current = el;
+              }}
+            />
             {list.map((item, index) => (
               <CategoryCard
                 key={item.title}
@@ -578,7 +704,14 @@ export function HomeUseCases({
           ) : null}
         </div>
 
-        <CategoryTabs categories={list} active={active} onChange={selectCategory} />
+        <CategoryTabs
+          categories={list}
+          active={active}
+          onChange={selectCategory}
+          barRef={(el) => {
+            tabsRef.current = el;
+          }}
+        />
       </div>
     </Reveal>
   );
